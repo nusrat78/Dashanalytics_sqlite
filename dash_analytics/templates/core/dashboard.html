@@ -1,0 +1,910 @@
+{% extends "base.html" %} {% block title %} Dashboard - Dash Analytics
+{%endblock%} {% block content %}
+
+{% if not has_data %}
+<div class="bg-yellow-50 dark:bg-yellow-900 border-l-4 border-yellow-400 p-6 mb-6">
+    <div class="flex">
+        <div class="flex-shrink-0">
+            <i class="fas fa-exclamation-triangle text-yellow-400 text-2xl"></i>
+        </div>
+        <div class="ml-3">
+            <h3 class="text-lg font-medium text-yellow-800 dark:text-yellow-200">No Data Available</h3>
+            <p class="mt-2 text-sm text-yellow-700 dark:text-yellow-300">
+                Please upload a CSV file on the <a href="{% url 'data_upload' %}" class="underline font-semibold">Data Upload</a> page to see analytics and insights.
+            </p>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+    <!-- Stats Cards -->
+    <div
+        class="bg-white dark:bg-gray-800 shadow rounded-lg p-4 transition-all hover:shadow-lg"
+    >
+        <div class="flex items-center">
+            <div class="flex-shrink-0 bg-blue-500 rounded-md p-3">
+                <i class="fas fa-users text-white text-xl"></i>
+            </div>
+            <div class="ml-4">
+                <h2
+                    class="text-gray-600 dark:text-gray-400 text-sm font-medium"
+                >
+                    Total Customers
+                </h2>
+                <p
+                    class="text-2xl font-bold text-gray-900 dark:text-gray-100 customers-count"
+                >
+                    {{ unique_customers|default:"0" }}
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div
+        class="bg-white dark:bg-gray-800 shadow rounded-lg p-4 transition-all hover:shadow-lg"
+    >
+        <div class="flex items-center">
+            <div class="flex-shrink-0 bg-green-500 rounded-md p-3">
+                <i class="fas fa-box text-white text-xl"></i>
+            </div>
+            <div class="ml-4">
+                <h2
+                    class="text-gray-600 dark:text-gray-400 text-sm font-medium"
+                >
+                    Total Products
+                </h2>
+                <p
+                    class="text-2xl font-bold text-gray-900 dark:text-gray-100 products-count"
+                >
+                    {{ total_products|default:"0" }}
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div
+        class="bg-white dark:bg-gray-800 shadow rounded-lg p-4 transition-all hover:shadow-lg"
+    >
+        <div class="flex items-center">
+            <div class="flex-shrink-0 bg-purple-500 rounded-md p-3">
+                <i class="fas fa-shopping-cart text-white text-xl"></i>
+            </div>
+            <div class="ml-4">
+                <h2
+                    class="text-gray-600 dark:text-gray-400 text-sm font-medium"
+                >
+                    Total Orders
+                </h2>
+                <p
+                    class="text-2xl font-bold text-gray-900 dark:text-gray-100 orders-count"
+                >
+                    {{ total_orders|default:"0" }}
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div
+        class="bg-white dark:bg-gray-800 shadow rounded-lg p-4 transition-all hover:shadow-lg"
+    >
+        <div class="flex items-center">
+            <div class="flex-shrink-0 bg-yellow-500 rounded-md p-3">
+                <i class="fas fa-dollar-sign text-white text-xl"></i>
+            </div>
+            <div class="ml-4">
+                <h2
+                    class="text-gray-600 dark:text-gray-400 text-sm font-medium"
+                >
+                    Total Revenue
+                </h2>
+                <p
+                    class="text-2xl font-bold text-gray-900 dark:text-gray-100 revenue-total"
+                >
+                    ${{ total_revenue|floatformat:2|default:"0.00" }}
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Section -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-8">
+    <!-- Sales Trend Chart -->
+    <div
+        class="bg-white dark:bg-gray-800 shadow rounded-lg p-4 transition-all hover:shadow-lg"
+    >
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">
+                Sales Trend
+            </h2>
+            <div class="flex space-x-2">
+                <button
+                    class="period-button px-2 py-1 text-xs rounded focus:outline-none focus:ring-2 focus:ring-blue-500 bg-blue-600 text-white"
+                    data-period="year"
+                >
+                    Year
+                </button>
+            </div>
+        </div>
+        <div class="h-64 relative">
+            {% if not has_data %}
+            <div class="absolute inset-0 flex items-center justify-center bg-gray-50 dark:bg-gray-700 rounded">
+                <p class="text-gray-500 dark:text-gray-400">No data available. Please upload a CSV file.</p>
+            </div>
+            {% else %}
+            <div
+                class="absolute inset-0 flex items-center justify-center sales-chart-loader"
+            >
+                <div
+                    class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"
+                ></div>
+            </div>
+            <canvas id="salesTrendChart"></canvas>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Top Products Chart -->
+    <div
+        class="bg-white dark:bg-gray-800 shadow rounded-lg p-4 transition-all hover:shadow-lg"
+    >
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">
+                Top Products
+            </h2>
+            <select
+                id="topProductsLimit"
+                class="text-xs rounded border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-300 focus:ring-blue-500 focus:border-blue-500"
+            >
+                <option value="5">Top 5</option>
+                <option value="10">Top 10</option>
+                <option value="15">Top 15</option>
+            </select>
+        </div>
+        <div class="h-64 relative">
+            {% if not has_data %}
+            <div class="absolute inset-0 flex items-center justify-center bg-gray-50 dark:bg-gray-700 rounded">
+                <p class="text-gray-500 dark:text-gray-400">No data available. Please upload a CSV file.</p>
+            </div>
+            {% else %}
+            <div
+                class="absolute inset-0 flex items-center justify-center products-chart-loader"
+            >
+                <div
+                    class="animate-spin rounded-full h-8 w-8 border-b-2 border-green-600"
+                ></div>
+            </div>
+            <canvas id="topProductsChart"></canvas>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Customer Demographics & Geographic Insight Preview -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-8">
+    <!-- Customer Demographics Chart -->
+    <div
+        class="bg-white dark:bg-gray-800 shadow rounded-lg p-4 transition-all hover:shadow-lg"
+    >
+        <div class="flex justify-between items-center mb-4">
+            <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">
+                Customer Demographics
+            </h2>
+            <a
+                href="{% url 'demographics' %}"
+                class="text-blue-600 hover:text-blue-800 text-sm"
+            >
+                View Details
+                <i class="fas fa-arrow-right ml-1"></i>
+            </a>
+        </div>
+        <div class="h-64 relative">
+            {% if not has_data %}
+            <div class="absolute inset-0 flex items-center justify-center bg-gray-50 dark:bg-gray-700 rounded">
+                <p class="text-gray-500 dark:text-gray-400">No data available. Please upload a CSV file.</p>
+            </div>
+            {% else %}
+            <div
+                class="absolute inset-0 flex items-center justify-center demographics-chart-loader"
+            >
+                <div
+                    class="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"
+                ></div>
+            </div>
+            <div class="grid grid-cols-2 gap-4 mb-4">
+                <div class="text-center">
+                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                        Gender Ratio
+                    </p>
+                    <div
+                        id="genderRatioMetric"
+                        class="text-xl font-bold text-gray-900 dark:text-gray-100"
+                    >
+                        --
+                    </div>
+                </div>
+                <div class="text-center">
+                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                        Most Active Age
+                    </p>
+                    <div
+                        id="activeAgeMetric"
+                        class="text-xl font-bold text-gray-900 dark:text-gray-100"
+                    >
+                        --
+                    </div>
+                </div>
+            </div>
+            <div class="h-56">
+                <canvas id="demographicsChart"></canvas>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Geographic Insight Preview -->
+    <div
+        class="bg-white dark:bg-gray-800 shadow rounded-lg p-4 transition-all hover:shadow-lg"
+    >
+        <div class="flex flex-col items-center mb-4">
+            <h2
+                class="text-lg font-medium text-gray-900 dark:text-gray-100 mb-4"
+            >
+                Geographical Insights
+            </h2>
+            <a
+                href="{% url 'geographical_insights' %}"
+                class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-md transition-colors duration-200 flex items-center gap-4 shadow-sm hover:shadow-md"
+            >
+                View Full Report
+                <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    class="h-4 w-4"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                >
+                    <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M14 5l7 7m0 0l-7 7m7-7H3"
+                    />
+                </svg>
+            </a>
+        </div>
+        <div class="h-64 relative">
+            {% if not has_data %}
+            <div class="absolute inset-0 flex items-center justify-center bg-gray-50 dark:bg-gray-700 rounded">
+                <p class="text-gray-500 dark:text-gray-400">No data available. Please upload a CSV file.</p>
+            </div>
+            {% else %}
+            <div
+                class="absolute inset-0 flex items-center justify-center geo-chart-loader"
+            >
+                <div
+                    class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"
+                ></div>
+            </div>
+            <div id="geoInsightsChart" class="h-full"></div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %} {% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    // Chart instances
+    let salesTrendChart = null;
+    let topProductsChart = null;
+    let demographicsChart = null;
+    let geoChart = null;
+
+    // Function to format currency
+    function formatCurrency(amount) {
+        return new Intl.NumberFormat("en-US", {
+            style: "currency",
+            currency: "USD",
+            minimumFractionDigits: 2,
+        }).format(amount);
+    }
+
+    // Function to format date
+    function formatDate(dateString) {
+        const date = new Date(dateString);
+        return date.toLocaleDateString("en-US", {
+            year: "numeric",
+            month: "short",
+            day: "numeric",
+        });
+    }
+
+    // Function to update growth indicators
+    function updateGrowthIndicator(element, percentage) {
+        if (percentage > 0) {
+            element.innerHTML = `<i class="fas fa-arrow-up mr-1"></i> ${percentage}%`;
+            element.className = "text-green-500";
+        } else if (percentage < 0) {
+            element.innerHTML = `<i class="fas fa-arrow-down mr-1"></i> ${Math.abs(
+                percentage
+            )}%`;
+            element.className = "text-red-500";
+        } else {
+            element.innerHTML = `<i class="fas fa-equals mr-1"></i> ${percentage}%`;
+            element.className = "text-gray-500";
+        }
+    }
+
+    // Function to update charts based on date filter
+    function updateChartsWithPeriod(period) {
+        fetchSummary(period);
+        fetchSalesTrendData(period);
+        fetchTopProducts();
+        fetchDemographicsData();
+        console.log("Updating charts for period:", period);
+    }
+
+    // Function to show loading indicators
+    function showLoading() {
+        document.querySelectorAll(".loading-placeholder").forEach((el) => {
+            el.innerText = "--";
+        });
+        document.querySelector(".sales-chart-loader").style.display = "flex";
+        document.querySelector(".products-chart-loader").style.display = "flex";
+        document.querySelector(".demographics-chart-loader").style.display =
+            "flex";
+    }
+
+    // Function to hide loading indicators
+    function hideLoading() {
+        document.querySelector(".sales-chart-loader").style.display = "none";
+        document.querySelector(".products-chart-loader").style.display = "none";
+        document.querySelector(".demographics-chart-loader").style.display =
+            "none";
+    }
+
+    // Fetch summary data for dashboard
+    function fetchSummary(period = "all") {
+        // Show loading indicators
+        document.querySelectorAll(".loading-placeholder").forEach((el) => {
+            el.innerText = "--";
+        });
+
+        fetch(`/api/analytics/dashboard_summary/?period=${period}`)
+            .then((response) => response.json())
+            .then((data) => {
+                document.querySelector(".customers-count").textContent =
+                    data.total_customers ?? "0";
+                document.querySelector(".products-count").textContent =
+                    data.total_products ?? "0";
+                document.querySelector(".orders-count").textContent =
+                    data.total_orders ?? "0";
+                document.querySelector(".revenue-total").textContent =
+                    formatCurrency(data.total_revenue ?? 0);
+
+                // Update growth indicators
+                updateGrowthIndicator(
+                    document.querySelector(".customer-growth"),
+                    data.customer_growth ?? 0
+                );
+                updateGrowthIndicator(
+                    document.querySelector(".product-growth"),
+                    data.product_growth ?? 0
+                );
+                updateGrowthIndicator(
+                    document.querySelector(".orders-growth"),
+                    data.order_growth ?? 0
+                );
+                updateGrowthIndicator(
+                    document.querySelector(".revenue-growth"),
+                    data.revenue_growth ?? 0
+                );
+            })
+            .catch((error) => {
+                console.error("Error fetching dashboard summary:", error);
+
+                // Show "No data" instead of dummy values
+                document.querySelector(".customers-count").innerHTML = '<span class="text-gray-400">No data</span>';
+                document.querySelector(".products-count").innerHTML = '<span class="text-gray-400">No data</span>';
+                document.querySelector(".orders-count").innerHTML = '<span class="text-gray-400">No data</span>';
+                document.querySelector(".revenue-total").innerHTML = '<span class="text-gray-400">No data</span>';
+            });
+    }
+
+    // Fetch sales trend data
+    function fetchSalesTrendData(period = "week") {
+        document.querySelector(".sales-chart-loader").style.display = "flex";
+
+        // Update active period button
+        document.querySelectorAll(".period-button").forEach((button) => {
+            if (button.dataset.period === period) {
+                button.classList.remove(
+                    "bg-gray-200",
+                    "text-gray-700",
+                    "dark:bg-gray-700",
+                    "dark:text-gray-300"
+                );
+                button.classList.add("bg-blue-600", "text-white");
+            } else {
+                button.classList.remove("bg-blue-600", "text-white");
+                button.classList.add(
+                    "bg-gray-200",
+                    "text-gray-700",
+                    "dark:bg-gray-700",
+                    "dark:text-gray-300"
+                );
+            }
+        });
+
+        // Use wide date range to capture all data regardless of when it is
+        const dateFrom = '2020-01-01';
+        const dateTo = '2030-12-31';
+
+        // Get file filter
+        const fileId = window.getCurrentFileFilter ? window.getCurrentFileFilter() : 'all';
+        
+        // Add timestamp to prevent caching
+        const timestamp = new Date().getTime();
+
+        fetch(
+            `/api/analytics/sales_trend/?period=${period}&category=all&date_from=${dateFrom}&date_to=${dateTo}&file_id=${fileId}&_t=${timestamp}`,
+            {
+                headers: {
+                    'Cache-Control': 'no-cache, no-store, must-revalidate',
+                    'Pragma': 'no-cache',
+                    'Expires': '0'
+                }
+            }
+        )
+            .then((response) => {
+                if (!response.ok) {
+                    throw new Error('No data available');
+                }
+                return response.json();
+            })
+            .then((data) => {
+                if (data.error || !data || data.length === 0) {
+                    throw new Error(data.error || 'No data available');
+                }
+                updateSalesTrendChart(data);
+                document.querySelector(".sales-chart-loader").style.display =
+                    "none";
+            })
+            .catch((error) => {
+                console.error("Error fetching sales trend data:", error);
+                document.querySelector(".sales-chart-loader").style.display =
+                    "none";
+            });
+    }
+
+    // Fetch top products data
+    function fetchTopProducts() {
+        document.querySelector(".products-chart-loader").style.display = "flex";
+        const limit = document.getElementById("topProductsLimit").value || 5;
+        const fileId = window.getCurrentFileFilter ? window.getCurrentFileFilter() : 'all';
+
+        fetch(`/api/products/top_sellers/?limit=${limit}&file_id=${fileId}`)
+            .then((response) => response.json())
+            .then((data) => {
+                updateTopProductsChart(data);
+                document.querySelector(".products-chart-loader").style.display =
+                    "none";
+            })
+            .catch((error) => {
+                console.error("Error fetching top products:", error);
+                document.querySelector(".products-chart-loader").style.display =
+                    "none";
+            });
+    }
+
+    // Fetch demographics data
+    function fetchDemographicsData() {
+        document.querySelector(".demographics-chart-loader").style.display =
+            "flex";
+        const fileId = window.getCurrentFileFilter ? window.getCurrentFileFilter() : 'all';
+
+        fetch(`/api/analytics/demographics/?period=1y&file_id=${fileId}`)
+            .then((response) => {
+                if (!response.ok) {
+                    if (response.status === 404 || response.status === 403) {
+                        throw new Error('NO_DATA');
+                    }
+                    throw new Error(`HTTP error! Status: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then((data) => {
+                console.log("Demographics data received:", data);
+                updateDemographicsMetrics(data);
+                updateDemographicsChart(data.gender_distribution);
+                document.querySelector(
+                    ".demographics-chart-loader"
+                ).style.display = "none";
+            })
+            .catch((error) => {
+                console.error("Error fetching demographics data:", error);
+                document.querySelector(
+                    ".demographics-chart-loader"
+                ).style.display = "none";
+                // Silently fail - dashboard will show no data
+            });
+    }
+
+    // Update demographics metrics
+    function updateDemographicsMetrics(data) {
+        const genderRatio = data.gender_ratio || 0;
+        const activeAge = data.most_active_age_group || 'N/A';
+        
+        document.getElementById("genderRatioMetric").textContent =
+            genderRatio.toFixed(2);
+        document.getElementById("activeAgeMetric").textContent =
+            activeAge;
+    }
+
+    // Update demographics chart
+    function updateDemographicsChart(data) {
+        const ctx = document
+            .getElementById("demographicsChart")
+            .getContext("2d");
+        const isDarkMode = document.documentElement.classList.contains("dark");
+        const textColor = isDarkMode ? "#cbd5e0" : "#4a5568";
+        const borderColor = isDarkMode ? "#2d3748" : "#e2e8f0";
+
+        if (demographicsChart) {
+            demographicsChart.destroy();
+        }
+
+        demographicsChart = new Chart(ctx, {
+            type: "doughnut",
+            data: {
+                labels: ["Male", "Female"],
+                datasets: [
+                    {
+                        data: [data.male, data.female],
+                        backgroundColor: [
+                            "rgba(14, 165, 233, 0.8)",
+                            "rgba(236, 72, 153, 0.8)",
+                        ],
+                        borderColor: ["rgb(14, 165, 233)", "rgb(236, 72, 153)"],
+                        borderWidth: 1,
+                    },
+                ],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: "bottom",
+                        labels: {
+                            color: textColor,
+                            padding: 10,
+                            boxWidth: 12,
+                        },
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function (context) {
+                                const percentage =
+                                    Math.round(context.parsed * 10) / 10;
+                                return `${context.label}: ${percentage}%`;
+                            },
+                        },
+                    },
+                },
+            },
+        });
+    }
+
+    // Update sales trend chart
+    function updateSalesTrendChart(data) {
+        const ctx = document.getElementById("salesTrendChart").getContext("2d");
+        const isDarkMode = document.documentElement.classList.contains("dark");
+        const textColor = isDarkMode ? "#cbd5e0" : "#4a5568";
+        const gridColor = isDarkMode
+            ? "rgba(255,255,255,0.1)"
+            : "rgba(0,0,0,0.1)";
+
+        if (salesTrendChart) {
+            salesTrendChart.destroy();
+        }
+
+        salesTrendChart = new Chart(ctx, {
+            type: "line",
+            data: {
+                labels: data.map((item) => formatDate(item.period)),
+                datasets: [
+                    {
+                        label: "Sales",
+                        data: data.map((item) => item.total_sales),
+                        backgroundColor: "rgba(59, 130, 246, 0.1)",
+                        borderColor: "rgb(59, 130, 246)",
+                        borderWidth: 2,
+                        tension: 0.3,
+                        fill: true,
+                    },
+                ],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false,
+                    },
+                    tooltip: {
+                        mode: "index",
+                        intersect: false,
+                        callbacks: {
+                            label: function (context) {
+                                return (
+                                    "Sales: " + formatCurrency(context.parsed.y)
+                                );
+                            },
+                        },
+                    },
+                },
+                interaction: {
+                    intersect: false,
+                    mode: "index",
+                },
+                scales: {
+                    x: {
+                        grid: {
+                            display: false,
+                        },
+                        ticks: {
+                            color: textColor,
+                        },
+                    },
+                    y: {
+                        grid: {
+                            color: gridColor,
+                        },
+                        ticks: {
+                            color: textColor,
+                            callback: function (value) {
+                                return formatCurrency(value);
+                            },
+                        },
+                    },
+                },
+            },
+        });
+    }
+
+    // Update top products chart
+    function updateTopProductsChart(data) {
+        const ctx = document
+            .getElementById("topProductsChart")
+            .getContext("2d");
+        const isDarkMode = document.documentElement.classList.contains("dark");
+        const textColor = isDarkMode ? "#cbd5e0" : "#4a5568";
+        const gridColor = isDarkMode
+            ? "rgba(255,255,255,0.1)"
+            : "rgba(0,0,0,0.1)";
+
+        if (topProductsChart) {
+            topProductsChart.destroy();
+        }
+
+        topProductsChart = new Chart(ctx, {
+            type: "bar",
+            data: {
+                labels: data.map((item) => item.product_name),
+                datasets: [
+                    {
+                        data: data.map((item) => item.total_quantity),
+                        backgroundColor: "rgba(34, 197, 94, 0.8)",
+                        borderColor: "rgb(34, 197, 94)",
+                        borderWidth: 1,
+                    },
+                ],
+            },
+            options: {
+                indexAxis: "y",
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false,
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function (context) {
+                                return `Quantity sold: ${context.parsed.x.toLocaleString()}`;
+                            },
+                        },
+                    },
+                },
+                scales: {
+                    x: {
+                        grid: {
+                            color: gridColor,
+                        },
+                        ticks: {
+                            color: textColor,
+                            callback: function (value) {
+                                return value.toLocaleString();
+                            },
+                        },
+                    },
+                    y: {
+                        grid: {
+                            display: false,
+                        },
+                        ticks: {
+                            color: textColor,
+                        },
+                    },
+                },
+            },
+        });
+    }
+
+    // Fetch geographical insights data
+    function fetchGeographicalData() {
+        document.querySelector(".geo-chart-loader").style.display = "flex";
+        const fileId = window.getCurrentFileFilter ? window.getCurrentFileFilter() : 'all';
+
+        fetch(`/api/analytics/geographical/?period=last-month&region=all&file_id=${fileId}`)
+            .then((response) => {
+                if (!response.ok) {
+                    if (response.status === 404 || response.status === 403) {
+                        throw new Error('NO_DATA');
+                    }
+                    throw new Error(`HTTP error! Status: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then((data) => {
+                console.log("Geographical data received:", data);
+                updateGeographicalInsightsChart(data);
+                document.querySelector(".geo-chart-loader").style.display =
+                    "none";
+            })
+            .catch((error) => {
+                console.error("Error fetching geographical data:", error);
+                document.querySelector(".geo-chart-loader").style.display =
+                    "none";
+                // Silently fail - dashboard will show no data
+            });
+    }
+
+    // Update geographical insights chart
+    function updateGeographicalInsightsChart(data) {
+        const ctx = document.getElementById("geoInsightsChart");
+        const isDarkMode = document.documentElement.classList.contains("dark");
+        const textColor = isDarkMode ? "#cbd5e0" : "#4a5568";
+        const gridColor = isDarkMode
+            ? "rgba(255,255,255,0.1)"
+            : "rgba(0,0,0,0.1)";
+
+        if (geoChart) {
+            geoChart.destroy();
+        }
+
+        // Sort cities by revenue and take top 5
+        const topCities = data.cities
+            .sort((a, b) => b.revenue - a.revenue)
+            .slice(0, 5);
+
+        geoChart = new Chart(ctx, {
+            type: "bar",
+            data: {
+                labels: topCities.map((city) => city.name),
+                datasets: [
+                    {
+                        label: "Revenue",
+                        data: topCities.map((city) => city.revenue),
+                        backgroundColor: "rgba(59, 130, 246, 0.8)",
+                        borderColor: "rgb(59, 130, 246)",
+                        borderWidth: 1,
+                    },
+                ],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false,
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function (context) {
+                                const value = context.parsed.y;
+                                return `Revenue: $${value.toLocaleString()}`;
+                            },
+                        },
+                    },
+                },
+                scales: {
+                    x: {
+                        grid: {
+                            display: false,
+                        },
+                        ticks: {
+                            color: textColor,
+                        },
+                    },
+                    y: {
+                        grid: {
+                            color: gridColor,
+                        },
+                        ticks: {
+                            color: textColor,
+                            callback: function (value) {
+                                return "$" + (value / 1000).toFixed(0) + "k";
+                            },
+                        },
+                    },
+                },
+            },
+        });
+    }
+
+    // Recent Orders table functionality has been removed
+
+    // Initialize charts on page load
+    document.addEventListener("DOMContentLoaded", function () {
+        // Show loading indicators
+        showLoading();
+
+        // Initialize all charts and data only if has_data is true
+        {% if has_data %}
+        // Don't call fetchSummary() - use server-rendered values instead
+        fetchSalesTrendData("year");
+        fetchTopProducts();
+        fetchDemographicsData();
+        fetchGeographicalData();
+        {% else %}
+        // No data available, hide loading indicators
+        document.querySelectorAll('.loading-placeholder').forEach(el => el.style.display = 'none');
+        {% endif %}
+
+        // Setup event listeners for period buttons
+        document.querySelectorAll(".period-button").forEach((button) => {
+            button.addEventListener("click", function () {
+                const period = this.dataset.period;
+                fetchSalesTrendData(period);
+            });
+        });
+
+        // Setup event listener for top products limit dropdown
+        document
+            .getElementById("topProductsLimit")
+            .addEventListener("change", function () {
+                fetchTopProducts();
+            });
+
+        // Handle dark mode changes to update chart colors
+        const observer = new MutationObserver(function (mutations) {
+            mutations.forEach(function (mutation) {
+                if (mutation.attributeName === "class") {
+                    const isDarkMode =
+                        document.documentElement.classList.contains("dark");
+                    if (window.salesTrendChart) {
+                        fetchSalesTrendData(
+                            document.querySelector(".period-button.bg-blue-600")
+                                .dataset.period
+                        );
+                    }
+                    if (window.topProductsChart) {
+                        fetchTopProducts();
+                    }
+                    if (window.demographicsChart) {
+                        fetchDemographicsData();
+                    }
+                    if (window.topCitiesChart) {
+                        fetchGeographicalData();
+                    }
+                }
+            });
+        });
+
+        observer.observe(document.documentElement, { attributes: true });
+    });
+</script>
+{% endblock %}

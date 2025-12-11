@@ -1,0 +1,19 @@
+
+# Core Django framework
+Django==5.2
+
+# Static file handling
+whitenoise==6.8.2
+
+# Development server auto-reload
+django-browser-reload==1.12.1
+
+# Optional: Enhanced development tools
+django-debug-toolbar==4.4.6
+pandas
+numpy
+joblib
+scikit-learn
+textblob
+matplotlib
+seaborn

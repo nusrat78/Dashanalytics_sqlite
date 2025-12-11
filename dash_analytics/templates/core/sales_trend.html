@@ -1,0 +1,582 @@
+{% extends "base.html" %} 
+{% block title %}
+Sales Trend - DashAnalytics
+{%endblock %} 
+{% block content %}
+<div class="mb-6">
+    <!-- Filters Section -->
+    <div class="bg-white dark:bg-gray-800 shadow rounded-lg p-6 mb-6">
+        <h2 class="text-xl font-bold text-gray-900 dark:text-gray-100 mb-4">
+            Sales Trend Analysis
+        </h2>
+        <div class="flex flex-wrap gap-4">
+            <!-- Period Filter -->
+            <div class="w-full md:w-1/4">
+                <label
+                    for="period-select"
+                    class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                    >Time Period</label
+                >
+                <select
+                    id="period-select"
+                    class="bg-gray-100 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md px-3 py-2 w-full"
+                >
+                    <option value="daily">Daily</option>
+                    <option value="weekly">Weekly</option>
+                    <option value="monthly" selected>Monthly</option>
+                    <option value="quarterly">Quarterly</option>
+                    <option value="yearly">Yearly</option>
+                </select>
+            </div>
+
+            <!-- Category Filter -->
+            <div class="w-full md:w-1/4">
+                <label
+                    for="category-select"
+                    class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                    >Category</label
+                >
+                <select
+                    id="category-select"
+                    class="bg-gray-100 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md px-3 py-2 w-full"
+                >
+                    <option value="all" selected>All Categories</option>
+                    {% for category in categories %}
+                    <option value="{{ category }}">{{ category }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- Date Range -->
+            <div class="w-full md:w-1/3 flex gap-2">
+                <div class="w-1/2">
+                    <label
+                        for="date-from"
+                        class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                        >From</label
+                    >
+                    <input
+                        type="date"
+                        id="date-from"
+                        class="bg-gray-100 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md px-3 py-2 w-full"
+                    />
+                </div>
+                <div class="w-1/2">
+                    <label
+                        for="date-to"
+                        class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                        >To</label
+                    >
+                    <input
+                        type="date"
+                        id="date-to"
+                        class="bg-gray-100 dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-md px-3 py-2 w-full"
+                    />
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="w-full md:w-auto self-end">
+                <button
+                    id="apply-filters"
+                    class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-md transition"
+                >
+                    Apply Filters
+                </button>
+                <button
+                    id="reset-filters"
+                    class="bg-gray-500 hover:bg-gray-600 text-white px-4 py-2 rounded-md transition ml-2"
+                >
+                    Reset
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Loading & Error States -->
+    <div id="main-loading-indicator" class="hidden">
+        <div class="flex justify-center items-center my-8">
+            <div
+                class="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"
+            ></div>
+        </div>
+    </div>
+
+    <div
+        id="error-message"
+        class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-6"
+    >
+        <strong class="font-bold">Error:</strong>
+        <span id="error-text"
+            >There was an issue loading the data. Please try again.</span
+        >
+    </div>
+
+    <!-- Charts Container -->
+    <div id="charts-container">
+        <!-- Sales Trend Chart -->
+        <div class="bg-white dark:bg-gray-800 shadow rounded-lg p-6 mb-6">
+            <h3
+                class="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4"
+            >
+                Sales Trend over Time
+            </h3>
+            <div class="h-80 relative">
+                <canvas id="salesTrendChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Growth Rate Chart -->
+        <div class="bg-white dark:bg-gray-800 shadow rounded-lg p-6 mb-6">
+            <h3
+                class="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4"
+            >
+                Sales Growth Rate
+            </h3>
+            <div class="h-80 relative">
+                <canvas id="growthRateChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Distribution Charts -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+            <!-- Sales by Category -->
+            <div class="bg-white dark:bg-gray-800 shadow rounded-lg p-6">
+                <h3
+                    class="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4"
+                >
+                    Sales by Category
+                </h3>
+                <div class="h-64 relative">
+                    <canvas id="categoryChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Sales by Region -->
+            <div class="bg-white dark:bg-gray-800 shadow rounded-lg p-6">
+                <h3
+                    class="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-4"
+                >
+                    Sales by Region
+                </h3>
+                <div class="h-64 relative">
+                    <canvas id="regionChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %} {% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
+
+<script>
+    let salesTrendChart, growthRateChart, categoryChart, regionChart;
+    let isDataLoading = false;
+
+    document.addEventListener("DOMContentLoaded", function () {
+        // Set up default date range - will be updated after first data load
+        const today = new Date();
+        const sixMonthsAgo = new Date();
+        sixMonthsAgo.setMonth(today.getMonth() - 6);
+
+        document.getElementById("date-to").valueAsDate = today;
+        document.getElementById("date-from").valueAsDate = sixMonthsAgo;
+
+        // Set up event listeners
+        document
+            .getElementById("apply-filters")
+            .addEventListener("click", loadData);
+        document
+            .getElementById("reset-filters")
+            .addEventListener("click", resetFilters);
+        document
+            .getElementById("period-select")
+            .addEventListener("change", () => {
+                if (!isDataLoading) loadData();
+            });
+
+        // Listen for file filter changes
+        window.addEventListener('fileFilterChanged', function(event) {
+            console.log('[SALES_TREND] File filter changed, reloading data...');
+            // Reset date range when file changes
+            resetToDataDateRange();
+        });
+        
+        // Also listen for popstate (browser back/forward)
+        window.addEventListener('popstate', function() {
+            console.log('[SALES_TREND] Browser navigation detected, reloading data...');
+            loadData();
+        });
+
+        // Initial data load
+        loadData();
+    });
+    
+    // Function to reset date range to show all data
+    function resetToDataDateRange() {
+        // Set a very wide date range to capture all data
+        const farPast = new Date('2020-01-01');
+        const farFuture = new Date('2030-12-31');
+        
+        document.getElementById("date-from").valueAsDate = farPast;
+        document.getElementById("date-to").valueAsDate = farFuture;
+        
+        loadData();
+    }
+
+    function showLoading(show = true) {
+        const loadingIndicator = document.getElementById(
+            "main-loading-indicator"
+        );
+        const chartsContainer = document.getElementById("charts-container");
+        const errorMessage = document.getElementById("error-message");
+
+        if (show) {
+            loadingIndicator.classList.remove("hidden");
+            chartsContainer.classList.add("hidden");
+            errorMessage.classList.add("hidden");
+        } else {
+            loadingIndicator.classList.add("hidden");
+            chartsContainer.classList.remove("hidden");
+        }
+    }
+
+    function showError(message) {
+        const errorContainer = document.getElementById("error-message");
+        const errorText = document.getElementById("error-text");
+        errorText.textContent =
+            message || "There was an issue loading the data. Please try again.";
+        errorContainer.classList.remove("hidden");
+        showLoading(false);
+    }
+
+    function resetFilters() {
+        // Reset to wide date range to show all data
+        const farPast = new Date('2020-01-01');
+        const farFuture = new Date('2030-12-31');
+
+        document.getElementById("date-to").valueAsDate = farFuture;
+        document.getElementById("date-from").valueAsDate = farPast;
+        document.getElementById("period-select").value = "monthly";
+        document.getElementById("category-select").value = "all";
+
+        loadData();
+    }
+
+    function loadData() {
+        if (isDataLoading) return;
+        isDataLoading = true;
+
+        const period = document.getElementById("period-select").value;
+        const category = document.getElementById("category-select").value;
+        const dateFrom = document.getElementById("date-from").value;
+        const dateTo = document.getElementById("date-to").value;
+
+        showLoading(true);
+
+        // Get current file filter
+        const fileId = window.getCurrentFileFilter ? window.getCurrentFileFilter() : 'all';
+        
+        // Add timestamp to prevent caching
+        const timestamp = new Date().getTime();
+        
+        console.log('[SALES_TREND] Loading data with filters:', { period, category, dateFrom, dateTo, fileId });
+
+        fetch(
+            `/api/analytics/sales_trend/?period=${period}&category=${category}&date_from=${dateFrom}&date_to=${dateTo}&file_id=${fileId}&_t=${timestamp}`,
+            {
+                headers: {
+                    "X-Requested-With": "XMLHttpRequest",
+                    Accept: "application/json",
+                    'Cache-Control': 'no-cache, no-store, must-revalidate',
+                    'Pragma': 'no-cache',
+                    'Expires': '0'
+                },
+            }
+        )
+            .then((response) => {
+                if (!response.ok) {
+                    if (response.status === 404) {
+                        throw new Error(
+                            "No data available. Please upload a CSV file first."
+                        );
+                    }
+                    throw new Error("Network response was not ok");
+                }
+                return response.json();
+            })
+            .then((data) => {
+                console.log('[SALES_TREND] Data received:', data);
+                
+                if (data.error) {
+                    throw new Error(data.error);
+                }
+
+                if (!data || data.length === 0) {
+                    throw new Error("No data available. Please upload a CSV file first.");
+                }
+
+                renderSalesTrendChart(data);
+                renderGrowthRateChart(data);
+
+                if (data[0]?.category_sales) {
+                    renderCategoryChart(data[0].category_sales);
+                }
+                if (data[0]?.region_sales) {
+                    renderRegionChart(data[0].region_sales);
+                }
+
+                isDataLoading = false;
+                showLoading(false);
+            })
+            .catch((error) => {
+                console.error("Error loading data:", error);
+                showError(error.message);
+                isDataLoading = false;
+            });
+    }
+
+    function renderSalesTrendChart(data) {
+        const ctx = document.getElementById("salesTrendChart").getContext("2d");
+
+        if (salesTrendChart) {
+            salesTrendChart.destroy();
+        }
+
+        const isDarkMode = document.documentElement.classList.contains("dark");
+        const gridColor = isDarkMode
+            ? "rgba(255, 255, 255, 0.1)"
+            : "rgba(0, 0, 0, 0.1)";
+        const textColor = isDarkMode ? "#e5e7eb" : "#374151";
+
+        salesTrendChart = new Chart(ctx, {
+            type: "line",
+            data: {
+                labels: data.map((item) => item.period),
+                datasets: [
+                    {
+                        label: "Sales ($)",
+                        data: data.map((item) => item.total_sales),
+                        borderColor: "#3b82f6",
+                        backgroundColor: "rgba(59, 130, 246, 0.1)",
+                        yAxisID: "y1",
+                    },
+                    {
+                        label: "Orders",
+                        data: data.map((item) => item.order_count),
+                        borderColor: "#10b981",
+                        backgroundColor: "rgba(16, 185, 129, 0.1)",
+                        yAxisID: "y2",
+                    },
+                ],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: {
+                    mode: "index",
+                    intersect: false,
+                },
+                plugins: {
+                    legend: {
+                        labels: {
+                            color: textColor,
+                        },
+                    },
+                },
+                scales: {
+                    x: {
+                        grid: {
+                            color: gridColor,
+                        },
+                        ticks: {
+                            color: textColor,
+                        },
+                    },
+                    y1: {
+                        type: "linear",
+                        display: true,
+                        position: "left",
+                        grid: {
+                            color: gridColor,
+                        },
+                        ticks: {
+                            color: textColor,
+                            callback: (value) => "$" + value.toLocaleString(),
+                        },
+                    },
+                    y2: {
+                        type: "linear",
+                        display: true,
+                        position: "right",
+                        grid: {
+                            display: false,
+                        },
+                        ticks: {
+                            color: textColor,
+                        },
+                    },
+                },
+            },
+        });
+    }
+
+    function renderGrowthRateChart(data) {
+        const ctx = document.getElementById("growthRateChart").getContext("2d");
+
+        if (growthRateChart) {
+            growthRateChart.destroy();
+        }
+
+        const isDarkMode = document.documentElement.classList.contains("dark");
+        const gridColor = isDarkMode
+            ? "rgba(255, 255, 255, 0.1)"
+            : "rgba(0, 0, 0, 0.1)";
+        const textColor = isDarkMode ? "#e5e7eb" : "#374151";
+
+        growthRateChart = new Chart(ctx, {
+            type: "line",
+            data: {
+                labels: data.map((item) => item.period),
+                datasets: [
+                    {
+                        label: "Growth Rate (%)",
+                        data: data.map((item) => item.growth_rate),
+                        borderColor: "#10b981",
+                        backgroundColor: "rgba(16, 185, 129, 0.1)",
+                        fill: true,
+                    },
+                ],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        labels: {
+                            color: textColor,
+                        },
+                    },
+                },
+                scales: {
+                    x: {
+                        grid: {
+                            color: gridColor,
+                        },
+                        ticks: {
+                            color: textColor,
+                        },
+                    },
+                    y: {
+                        grid: {
+                            color: gridColor,
+                        },
+                        ticks: {
+                            color: textColor,
+                            callback: (value) => value.toFixed(1) + "%",
+                        },
+                    },
+                },
+            },
+        });
+    }
+
+    function renderCategoryChart(categoryData) {
+        const ctx = document.getElementById("categoryChart").getContext("2d");
+
+        if (categoryChart) {
+            categoryChart.destroy();
+        }
+
+        const isDarkMode = document.documentElement.classList.contains("dark");
+        const textColor = isDarkMode ? "#e5e7eb" : "#374151";
+
+        // Sort categories by sales
+        const sortedCategories = Object.entries(categoryData).sort(
+            (a, b) => b[1] - a[1]
+        );
+
+        categoryChart = new Chart(ctx, {
+            type: "pie",
+            data: {
+                labels: sortedCategories.map(([category]) => category),
+                datasets: [
+                    {
+                        data: sortedCategories.map(([, value]) => value),
+                        backgroundColor: [
+                            "rgba(59, 130, 246, 0.8)", // Blue
+                            "rgba(16, 185, 129, 0.8)", // Green
+                            "rgba(245, 158, 11, 0.8)", // Yellow
+                            "rgba(239, 68, 68, 0.8)", // Red
+                            "rgba(139, 92, 246, 0.8)", // Purple
+                        ],
+                    },
+                ],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: "right",
+                        labels: {
+                            color: textColor,
+                        },
+                    },
+                },
+            },
+        });
+    }
+
+    function renderRegionChart(regionData) {
+        const ctx = document.getElementById("regionChart").getContext("2d");
+
+        if (regionChart) {
+            regionChart.destroy();
+        }
+
+        const isDarkMode = document.documentElement.classList.contains("dark");
+        const textColor = isDarkMode ? "#e5e7eb" : "#374151";
+
+        // Sort regions by sales
+        const sortedRegions = Object.entries(regionData).sort(
+            (a, b) => b[1] - a[1]
+        );
+
+        regionChart = new Chart(ctx, {
+            type: "pie",
+            data: {
+                labels: sortedRegions.map(([region]) => region),
+                datasets: [
+                    {
+                        data: sortedRegions.map(([, value]) => value),
+                        backgroundColor: [
+                            "rgba(59, 130, 246, 0.8)", // Blue
+                            "rgba(16, 185, 129, 0.8)", // Green
+                            "rgba(245, 158, 11, 0.8)", // Yellow
+                            "rgba(239, 68, 68, 0.8)", // Red
+                            "rgba(139, 92, 246, 0.8)", // Purple
+                        ],
+                    },
+                ],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: "right",
+                        labels: {
+                            color: textColor,
+                        },
+                    },
+                },
+            },
+        });
+    }
+
+    // Theme change listener
+    document.addEventListener("theme-changed", loadData);
+</script>
+{% endblock %}

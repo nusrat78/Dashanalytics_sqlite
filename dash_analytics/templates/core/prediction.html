@@ -1,0 +1,561 @@
+{% extends 'base.html' %} 
+{% load static %}
+{% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+{% block content %}
+<div class="container mx-auto py-8">
+    <h1 class="text-2xl font-bold mb-6 text-gray-800 dark:text-white">
+        Predictions
+    </h1>
+    
+    <!-- File Info Banner -->
+    <div id="file-info-banner" class="bg-blue-50 dark:bg-blue-900 border-l-4 border-blue-500 text-blue-700 dark:text-blue-200 p-4 mb-6 hidden" style="display: none !important;">
+        <div class="flex items-center">
+            <svg class="h-5 w-5 mr-2" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/>
+            </svg>
+            <span id="file-info-text"></span>
+        </div>
+    </div>
+
+    <!-- Loading Indicator -->
+    <div id="loading" class="flex justify-center items-center py-12">
+        <div
+            class="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"
+        ></div>
+        <span class="ml-3 text-gray-600 dark:text-gray-400"
+            >Loading predictions...</span
+        >
+    </div>
+
+    <!-- Error Alert -->
+    <div
+        id="error-alert"
+        class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative mb-6 hidden"
+        role="alert"
+    >
+        <span id="error-message">Failed to load prediction data.</span>
+    </div>
+
+    <!-- Summary Cards -->
+    <div id="summary-cards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8 hidden">
+        <div class="bg-white dark:bg-gray-800 shadow rounded-lg p-4">
+            <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Next 30 Days Total</h3>
+            <p id="summary-30-days" class="text-2xl font-bold text-blue-600 dark:text-blue-400 mt-2">-</p>
+        </div>
+        <div class="bg-white dark:bg-gray-800 shadow rounded-lg p-4">
+            <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Next Year Total</h3>
+            <p id="summary-365-days" class="text-2xl font-bold text-green-600 dark:text-green-400 mt-2">-</p>
+        </div>
+        <div class="bg-white dark:bg-gray-800 shadow rounded-lg p-4">
+            <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Avg Daily (30d)</h3>
+            <p id="summary-avg-30" class="text-2xl font-bold text-purple-600 dark:text-purple-400 mt-2">-</p>
+        </div>
+        <div class="bg-white dark:bg-gray-800 shadow rounded-lg p-4">
+            <h3 class="text-sm font-medium text-gray-500 dark:text-gray-400">Avg Daily (365d)</h3>
+            <p id="summary-avg-365" class="text-2xl font-bold text-orange-600 dark:text-orange-400 mt-2">-</p>
+        </div>
+    </div>
+
+    <!-- Future Sales Trend Chart Section -->
+    <div class="bg-white dark:bg-gray-800 shadow rounded-lg p-6 mb-8">
+        <h2
+            class="text-lg font-semibold text-gray-800 dark:text-white mb-4 flex items-center"
+        >
+            <span class="mr-2">📈</span> Future Sales Trend (Next 30 Days)
+        </h2>
+        <div class="h-96">
+            <canvas id="salesForecastChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Monthly Forecast Chart Section -->
+    <div class="bg-white dark:bg-gray-800 shadow rounded-lg p-6 mb-8">
+        <h2
+            class="text-lg font-semibold text-gray-800 dark:text-white mb-4 flex items-center"
+        >
+            <span class="mr-2">📊</span> Monthly Sales Forecast (Next 12 Months)
+        </h2>
+        <div class="h-96">
+            <canvas id="monthlyForecastChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Future Top Product Section -->
+    <div class="bg-white dark:bg-gray-800 shadow rounded-lg p-6">
+        <h2
+            class="text-lg font-semibold text-gray-800 dark:text-white mb-4 flex items-center"
+        >
+            <span class="mr-2">🏆</span> Future Top Products
+        </h2>
+        <div
+            id="future-top-products"
+            class="text-gray-800 dark:text-gray-200 space-y-4"
+        >
+            <div
+                class="animate-pulse bg-gray-200 dark:bg-gray-700 h-12 rounded"
+            ></div>
+            <div
+                class="animate-pulse bg-gray-200 dark:bg-gray-700 h-12 rounded"
+            ></div>
+            <div
+                class="animate-pulse bg-gray-200 dark:bg-gray-700 h-12 rounded"
+            ></div>
+        </div>
+    </div>
+</div>
+{% endblock %} {% block extra_js %}
+<script>
+    let salesForecastChart = null;
+    let monthlyForecastChart = null;
+    const isDarkMode = document.documentElement.classList.contains("dark");
+    const gridColor = isDarkMode ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.05)";
+    const textColor = isDarkMode ? "#cbd5e0" : "#4a5568";
+    // Function to format dates nicely
+    function formatPeriod(period) {
+        if (period.includes("Q")) {
+            // Quarter format (e.g., 2025-Q2)
+            const [year, quarter] = period.split("-");
+            return `${quarter} ${year}`;
+        } else if (period.match(/^\d{4}-\d{2}$/)) {
+            // Month format (e.g., 2025-05)
+            const date = new Date(period + "-01");
+            return date.toLocaleDateString("en-US", {
+                year: "numeric",
+                month: "long",
+            });
+        } else {
+            // Return as is for other formats
+            return period;
+        }
+    }
+
+    // Function to create a prediction card
+    function createPredictionCard(prediction) {
+        const card = document.createElement("div");
+        card.className = "bg-gray-100 dark:bg-gray-700 p-4 rounded-lg";
+
+        let formattedDetails = "";
+
+        if (prediction.details) {
+            if (
+                typeof prediction.details === "object" &&
+                prediction.details !== null
+            ) {
+                Object.entries(prediction.details).forEach(([key, value]) => {
+                    // Skip confidence_interval and prediction_basis fields
+                    if (key === 'confidence_interval' || key === 'prediction_basis') {
+                        return;
+                    }
+                    
+                    // Format the key to be more readable (e.g., feature_importance -> Feature Importance)
+                    const formattedKey = key
+                        .split("_")
+                        .map(
+                            (word) =>
+                                word.charAt(0).toUpperCase() + word.slice(1)
+                        )
+                        .join(" ");
+
+                    // Handle nested objects (like feature_importance and predicted_sales_values)
+                    if (value !== null && typeof value === "object") {
+                        formattedDetails += `<div class="text-sm mb-2"><span class="font-medium">${formattedKey}:</span></div>`;
+                        formattedDetails += `<div class="text-sm ml-4">`;
+                        Object.entries(value).forEach(([subKey, subValue]) => {
+                            formattedDetails += `<div><span class="font-medium">${subKey}:</span> ${subValue}</div>`;
+                        });
+                        formattedDetails += `</div>`;
+                    } else {
+                        formattedDetails += `<div class="text-sm"><span class="font-medium">${formattedKey}:</span> ${value}</div>`;
+                    }
+                });
+            } else if (typeof prediction.details === "string") {
+                formattedDetails = `<div class="text-sm">${prediction.details}</div>`;
+            }
+        }
+
+        card.innerHTML = `
+            <div class="font-semibold text-gray-800 dark:text-gray-200">${formatPeriod(
+                prediction.prediction_period
+            )}</div>
+            <div class="text-lg font-bold text-blue-600 dark:text-blue-400 my-1">${
+                prediction.predicted_value
+            }</div>
+            ${formattedDetails}
+        `;
+
+        return card;
+    }
+
+    // Function to populate prediction containers
+    function populatePredictions(predictions, containerId) {
+        const container = document.getElementById(containerId);
+        container.innerHTML = ""; // Clear loading placeholders
+
+        if (predictions && predictions.length > 0) {
+            predictions.forEach((prediction) => {
+                const card = createPredictionCard(prediction);
+                container.appendChild(card);
+            });
+        } else {
+            container.innerHTML =
+                '<div class="text-gray-500 dark:text-gray-400">No predictions available</div>';
+        }
+    }
+
+    // Function to combine and deduplicate predictions from both databases
+    function combineAndDeduplicatePredictions(
+        lowReviewPredictions,
+        highReviewPredictions
+    ) {
+        // Start with all low review predictions
+        const combined = [...(lowReviewPredictions || [])];
+
+        // Only add high review predictions if they have a different period
+        if (highReviewPredictions && highReviewPredictions.length > 0) {
+            highReviewPredictions.forEach((highPrediction) => {
+                const isDuplicate = combined.some(
+                    (existingPrediction) =>
+                        existingPrediction.prediction_period ===
+                        highPrediction.prediction_period
+                );
+
+                if (!isDuplicate) {
+                    combined.push(highPrediction);
+                }
+            });
+        }
+
+        // Sort by prediction period (most recent first)
+        return combined.sort((a, b) => {
+            // Compare prediction periods (assuming format like "2025-Q1" or "2025-05")
+            return b.prediction_period.localeCompare(a.prediction_period);
+        });
+    }
+
+    // Fetch prediction data
+    function fetchPredictions() {
+        document.getElementById("loading").classList.remove("hidden");
+        document.getElementById("error-alert").classList.add("hidden");
+
+        // Get current file filter
+        const fileId = window.getCurrentFileFilter ? window.getCurrentFileFilter() : 'all';
+        
+        // Debug logging
+        console.log('[PREDICTIONS] Fetching predictions with file_id:', fileId);
+        
+        // Add timestamp to prevent caching
+        const timestamp = new Date().getTime();
+
+        fetch(`/api/analytics/predictions/?file_id=${fileId}&_t=${timestamp}`, {
+            method: 'GET',
+            headers: {
+                'Cache-Control': 'no-cache, no-store, must-revalidate',
+                'Pragma': 'no-cache',
+                'Expires': '0'
+            }
+        })
+            .then((response) => {
+                if (!response.ok) {
+                    if (response.status === 404 || response.status === 403) {
+                        throw new Error('NO_DATA');
+                    }
+                    throw new Error(`HTTP error! Status: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then((data) => {
+                console.log('[PREDICTIONS] Data received:', data);
+                
+                // Log metadata for debugging
+                if (data.meta) {
+                    console.log('[PREDICTIONS] Meta info:', {
+                        file_id: data.meta.file_id,
+                        last_data_date: data.meta.last_data_date,
+                        forecast_start_date: data.meta.forecast_start_date,
+                        total_records: data.meta.total_records
+                    });
+                    
+                    // Show file info banner
+                    const banner = document.getElementById('file-info-banner');
+                    const infoText = document.getElementById('file-info-text');
+                    if (banner && infoText) {
+                        if (data.meta.file_id === 'all') {
+                            infoText.textContent = `Showing predictions for all CSV files (${data.meta.total_records} records). Data ends on ${data.meta.last_data_date}. Forecast starts from ${data.meta.forecast_start_date}.`;
+                        } else {
+                            infoText.textContent = `Showing predictions for selected CSV file (${data.meta.total_records} records). Data ends on ${data.meta.last_data_date}. Forecast starts from ${data.meta.forecast_start_date}.`;
+                        }
+                        banner.classList.remove('hidden');
+                    }
+                }
+                
+                // Show summary cards if available
+                if (data.summary) {
+                    document.getElementById("summary-cards").classList.remove("hidden");
+                    document.getElementById("summary-30-days").textContent = data.summary.next_30_days_total || '-';
+                    document.getElementById("summary-365-days").textContent = data.summary.next_365_days_total || '-';
+                    document.getElementById("summary-avg-30").textContent = data.summary.avg_daily_next_30 || '-';
+                    document.getElementById("summary-avg-365").textContent = data.summary.avg_daily_next_365 || '-';
+                }
+                
+                // Combine predictions from both databases
+                const combinedSalesTrend = combineAndDeduplicatePredictions(
+                    data.low_review_score_db.future_sales_trend,
+                    data.high_review_score_db.future_sales_trend
+                );
+
+                const combinedTopProducts = combineAndDeduplicatePredictions(
+                    data.low_review_score_db.future_top_product,
+                    data.high_review_score_db.future_top_product
+                );
+
+                // Render charts
+                renderSalesForecastChart(combinedSalesTrend);
+                
+                // Render monthly forecast if available
+                if (data.monthly_forecast) {
+                    renderMonthlyForecastChart(data.monthly_forecast);
+                }
+
+                // Populate the containers with combined data
+                populatePredictions(combinedTopProducts, "future-top-products");
+
+                // Hide loading indicator
+                document.getElementById("loading").classList.add("hidden");
+            })
+            .catch((error) => {
+                console.error("[PREDICTIONS] Error:", error);
+                document.getElementById("loading").classList.add("hidden");
+                
+                // Show user-friendly message
+                if (error.message === 'NO_DATA') {
+                    document.getElementById("error-alert").classList.remove("hidden");
+                    document.getElementById("error-message").textContent = "No data available. Please upload a CSV file.";
+                } else {
+                    document.getElementById("error-alert").classList.remove("hidden");
+                    document.getElementById("error-message").textContent = "No data available. Please upload a CSV file.";
+                }
+
+                // Display fallback message in each container
+                const containers = ["future-top-products"];
+                containers.forEach((id) => {
+                    document.getElementById(id).innerHTML =
+                        '<div class="text-gray-500 dark:text-gray-400">No data available.</div>';
+                });
+            });
+    }
+    
+    // Render 30-day sales forecast chart with confidence intervals
+    function renderSalesForecastChart(predictions) {
+        const ctx = document.getElementById('salesForecastChart').getContext('2d');
+        
+        if (salesForecastChart) {
+            salesForecastChart.destroy();
+        }
+        
+        if (!predictions || predictions.length === 0) {
+            ctx.font = "16px Arial";
+            ctx.fillStyle = textColor;
+            ctx.textAlign = "center";
+            ctx.fillText("No forecast data available", ctx.canvas.width / 2, ctx.canvas.height / 2);
+            return;
+        }
+        
+        // Reverse the order to show dates from 1 to 30 (ascending)
+        const reversedPredictions = [...predictions].reverse();
+        
+        const labels = reversedPredictions.map(p => formatPeriod(p.prediction_period));
+        const predictedSales = reversedPredictions.map(p => p.predicted_sales || 0);
+        
+        salesForecastChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Predicted Sales',
+                        data: predictedSales,
+                        borderColor: 'rgb(59, 130, 246)',
+                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        borderWidth: 3,
+                        tension: 0.4,
+                        fill: true,
+                        pointRadius: 4,
+                        pointHoverRadius: 6
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'top',
+                        labels: {
+                            color: textColor,
+                            usePointStyle: true
+                        }
+                    },
+                    tooltip: {
+                        mode: 'index',
+                        intersect: false,
+                        callbacks: {
+                            label: function(context) {
+                                let label = context.dataset.label || '';
+                                if (label) {
+                                    label += ': ';
+                                }
+                                label += '$' + context.parsed.y.toLocaleString(undefined, { maximumFractionDigits: 2 });
+                                return label;
+                            }
+                        }
+                    },
+                    title: {
+                        display: false
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: {
+                            color: gridColor
+                        },
+                        ticks: {
+                            color: textColor,
+                            maxRotation: 45,
+                            minRotation: 45
+                        }
+                    },
+                    y: {
+                        grid: {
+                            color: gridColor
+                        },
+                        ticks: {
+                            color: textColor,
+                            callback: (value) => '$' + value.toLocaleString(undefined, { maximumFractionDigits: 0 })
+                        },
+                        title: {
+                            display: true,
+                            text: 'Predicted Sales ($)',
+                            color: textColor
+                        }
+                    }
+                },
+                interaction: {
+                    mode: 'nearest',
+                    axis: 'x',
+                    intersect: false
+                }
+            }
+        });
+    }
+    
+    // Render monthly forecast chart
+    function renderMonthlyForecastChart(monthlyData) {
+        const ctx = document.getElementById('monthlyForecastChart').getContext('2d');
+        
+        if (monthlyForecastChart) {
+            monthlyForecastChart.destroy();
+        }
+        
+        if (!monthlyData || monthlyData.length === 0) {
+            ctx.font = "16px Arial";
+            ctx.fillStyle = textColor;
+            ctx.textAlign = "center";
+            ctx.fillText("No monthly forecast data available", ctx.canvas.width / 2, ctx.canvas.height / 2);
+            return;
+        }
+        
+        // Sort by prediction_period to ensure chronological order (January to December)
+        const sortedMonthlyData = [...monthlyData].sort((a, b) => {
+            return a.prediction_period.localeCompare(b.prediction_period);
+        });
+        
+        const labels = sortedMonthlyData.map(m => formatPeriod(m.prediction_period));
+        const sales = sortedMonthlyData.map(m => m.predicted_sales || 0);
+        
+        monthlyForecastChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Predicted Monthly Sales',
+                    data: sales,
+                    backgroundColor: 'rgba(16, 185, 129, 0.7)',
+                    borderColor: 'rgb(16, 185, 129)',
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return 'Sales: $' + context.parsed.y.toLocaleString(undefined, { maximumFractionDigits: 2 });
+                            }
+                        }
+                    },
+                    title: {
+                        display: true,
+                        text: 'Monthly Sales Forecast (Next 12 Months)',
+                        color: textColor,
+                        font: {
+                            size: 16,
+                            weight: 'bold'
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: {
+                            display: false
+                        },
+                        ticks: {
+                            color: textColor,
+                            maxRotation: 45,
+                            minRotation: 45
+                        }
+                    },
+                    y: {
+                        grid: {
+                            color: gridColor
+                        },
+                        ticks: {
+                            color: textColor,
+                            callback: (value) => '$' + value.toLocaleString(undefined, { maximumFractionDigits: 0 })
+                        },
+                        title: {
+                            display: true,
+                            text: 'Predicted Sales ($)',
+                            color: textColor
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    // Initialize on page load
+    document.addEventListener("DOMContentLoaded", function () {
+        fetchPredictions();
+        
+        // Listen for file filter changes from the dropdown
+        window.addEventListener('fileFilterChanged', function(event) {
+            console.log('[PREDICTIONS] File filter changed, refetching data...');
+            fetchPredictions();
+        });
+        
+        // Also listen for popstate (browser back/forward)
+        window.addEventListener('popstate', function() {
+            console.log('[PREDICTIONS] Browser navigation detected, refetching data...');
+            fetchPredictions();
+        });
+    });
+</script>
+{% endblock %}

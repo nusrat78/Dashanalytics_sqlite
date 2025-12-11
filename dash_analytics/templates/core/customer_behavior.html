@@ -1,0 +1,713 @@
+{% extends "base.html" %} {% block title %}Customer Behavior Analysis - Dash
+Analytics{% endblock %} {% block extra_head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %} {% block content %}
+<div class="container mx-auto px-4 py-6">
+    <h1 class="text-2xl font-bold text-gray-800 dark:text-gray-100 mb-6">
+        Customer Behavior Analysis
+    </h1>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+        <!-- Purchase Frequency Chart -->
+        <div class="bg-white dark:bg-gray-800 shadow rounded-lg p-4">
+            <h2
+                class="text-lg font-semibold text-gray-700 dark:text-gray-300 mb-4"
+            >
+                Purchase Frequency
+            </h2>
+            <div class="h-80 w-full" id="purchase-frequency-chart">
+                <div class="flex items-center justify-center h-full">
+                    <div
+                        class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"
+                    ></div>
+                    <span class="ml-2 text-gray-600 dark:text-gray-400"
+                        >Loading chart...</span
+                    >
+                </div>
+            </div>
+        </div>
+
+        <!-- Customer Sentiment Analysis Chart -->
+        <div class="bg-white dark:bg-gray-800 shadow rounded-lg p-4">
+            <h2
+                class="text-lg font-semibold text-gray-700 dark:text-gray-300 mb-4"
+            >
+                Customer Sentiment Analysis
+            </h2>
+            <div class="h-80 w-full" id="customer-sentiment-chart">
+                <div class="flex items-center justify-center h-full">
+                    <div
+                        class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"
+                    ></div>
+                    <span class="ml-2 text-gray-600 dark:text-gray-400"
+                        >Loading chart...</span
+                    >
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+        <!-- Customer Segmentation -->
+        <div class="bg-white dark:bg-gray-800 shadow rounded-lg p-4">
+            <h2
+                class="text-lg font-semibold text-gray-700 dark:text-gray-300 mb-4"
+            >
+                Customer Segmentation
+            </h2>
+            <div class="h-80 w-full" id="customer-segmentation-chart">
+                <div class="flex items-center justify-center h-full">
+                    <div
+                        class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"
+                    ></div>
+                    <span class="ml-2 text-gray-600 dark:text-gray-400"
+                        >Loading chart...</span
+                    >
+                </div>
+            </div>
+        </div>
+
+        <!-- Purchase Time Analysis -->
+        <div class="bg-white dark:bg-gray-800 shadow rounded-lg p-4">
+            <h2
+                class="text-lg font-semibold text-gray-700 dark:text-gray-300 mb-4"
+            >
+                Purchase Time Analysis
+            </h2>
+            <div class="h-80 w-full" id="purchase-time-chart">
+                <div class="flex items-center justify-center h-full">
+                    <div
+                        class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-blue-500"
+                    ></div>
+                    <span class="ml-2 text-gray-600 dark:text-gray-400"
+                        >Loading chart...</span
+                    >
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Customer Behavior Table -->
+    <div class="bg-white dark:bg-gray-800 shadow rounded-lg p-4 mb-8">
+        <h2 class="text-lg font-semibold text-gray-700 dark:text-gray-300 mb-4">
+            Top Customers by Purchase Value
+        </h2>
+        <div class="overflow-x-auto">
+            <table
+                class="min-w-full divide-y divide-gray-200 dark:divide-gray-700"
+            >
+                <thead class="bg-gray-50 dark:bg-gray-700">
+                    <tr>
+                        <th
+                            class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider"
+                        >
+                            Customer ID
+                        </th>
+                        <th
+                            class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider"
+                        >
+                            Total Purchases
+                        </th>
+                        <th
+                            class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider"
+                        >
+                            Average Order Value
+                        </th>
+                        <th
+                            class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider"
+                        >
+                            Loyalty Score
+                        </th>
+                    </tr>
+                </thead>
+                <tbody
+                    class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700"
+                    id="customer-behavior-table"
+                >
+                    <tr>
+                        <td
+                            colspan="4"
+                            class="px-6 py-4 text-center text-sm text-gray-500 dark:text-gray-400"
+                        >
+                            <div class="flex items-center justify-center">
+                                <div
+                                    class="inline-block animate-spin rounded-full h-6 w-6 border-b-2 border-blue-500"
+                                ></div>
+                                <span class="ml-2">Loading data...</span>
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+{% block scripts %}
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        // Load customer behavior data from API
+        const fetchCustomerData = async () => {
+            try {
+                showLoading(true);
+
+                // Get current file filter
+                const fileId = window.getCurrentFileFilter ? window.getCurrentFileFilter() : 'all';
+
+                // Fetch data from our API endpoint
+                const response = await fetch(
+                    `/api/analytics/customer_behavior/?file_id=${fileId}`,
+                    {
+                        headers: {
+                            "X-Requested-With": "XMLHttpRequest",
+                            Accept: "application/json",
+                        },
+                    }
+                );
+
+                // Check for errors
+                if (!response.ok) {
+                    if (response.status === 404) {
+                        throw new Error("No customer data found");
+                    }
+                    throw new Error("Network response was not ok");
+                }
+
+                // Parse the response
+                const data = await response.json();
+
+                // Check if we have data
+                if (data.error) {
+                    throw new Error(data.error);
+                }
+
+                // Render all charts with the API data
+                renderPurchaseFrequencyChart(data.purchase_frequency);
+                renderCustomerSentimentChart(data.customer_sentiment);
+                renderCustomerSegmentationChart(data.customer_segments);
+                renderPurchaseTimeChart(data.purchase_times);
+                renderCustomerTable(data.top_customers);
+
+                showLoading(false);
+            } catch (error) {
+                console.error("Error fetching customer behavior data:", error);
+                showError(error.message);
+            }
+        };
+
+        // Helper function to show loading state
+        function showLoading(show = true) {
+            const loadingElements = document.querySelectorAll(
+                ".inline-block.animate-spin"
+            );
+            loadingElements.forEach((el) => {
+                const container = el.closest("div");
+                if (show) {
+                    container.classList.remove("hidden");
+                } else {
+                    container.classList.add("hidden");
+                }
+            });
+        }
+
+        // Helper function to show error messages
+        function showError(message) {
+            const chartContainers = document.querySelectorAll('[id$="-chart"]');
+            chartContainers.forEach((container) => {
+                container.innerHTML = `
+                <div class="flex items-center justify-center h-full">
+                    <div class="text-red-500">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                        Error: ${message || "Failed to load data"}
+                    </div>
+                </div>`;
+            });
+
+            // Also show error in the table
+            const tableBody = document.getElementById(
+                "customer-behavior-table"
+            );
+            if (tableBody) {
+                tableBody.innerHTML = `
+                <tr>
+                    <td colspan="4" class="px-6 py-4 text-center text-sm text-red-500">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                        Error: ${message || "Failed to load data"}
+                    </td>
+                </tr>`;
+            }
+        }
+
+        // Chart rendering functions with actual data
+        function renderPurchaseFrequencyChart(data) {
+            const container = document.getElementById(
+                "purchase-frequency-chart"
+            );
+            container.innerHTML = "";
+
+            if (!data || !data.frequency_distribution) {
+                container.innerHTML =
+                    '<div class="flex items-center justify-center h-full"><p class="text-gray-600 dark:text-gray-400">No frequency data available</p></div>';
+                return;
+            }
+
+            // Create canvas for Chart.js
+            const canvas = document.createElement("canvas");
+            canvas.id = "frequency-chart";
+            container.appendChild(canvas);
+
+            const ctx = canvas.getContext("2d");
+
+            // Extract data
+            const freqData = data.frequency_distribution;
+            const purchases = freqData.map((item) => item.purchases);
+            const customers = freqData.map((item) => item.customers);
+
+            // Create chart
+            new Chart(ctx, {
+                type: "bar",
+                data: {
+                    labels: purchases,
+                    datasets: [
+                        {
+                            label: "Number of Customers",
+                            data: customers,
+                            backgroundColor: "rgba(54, 162, 235, 0.6)",
+                            borderColor: "rgba(54, 162, 235, 1)",
+                            borderWidth: 1,
+                        },
+                    ],
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: "Number of Customers",
+                            },
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: "Number of Purchases",
+                            },
+                        },
+                    },
+                    plugins: {
+                        tooltip: {
+                            callbacks: {
+                                title: (tooltipItems) => {
+                                    return `${tooltipItems[0].label} Purchases`;
+                                },
+                            },
+                        },
+                        legend: {
+                            display: false,
+                        },
+                        title: {
+                            display: true,
+                            text: `Avg: ${
+                                data.average_purchases?.toFixed(1) || "N/A"
+                            } | Median: ${
+                                data.median_purchases?.toFixed(1) || "N/A"
+                            }`,
+                        },
+                    },
+                },
+            });
+        }
+
+        function renderCustomerSentimentChart(data) {
+            const container = document.getElementById(
+                "customer-sentiment-chart"
+            );
+            container.innerHTML = "";
+
+            if (!data || !data.sentiment_distribution) {
+                container.innerHTML =
+                    '<div class="flex items-center justify-center h-full"><p class="text-gray-600 dark:text-gray-400">No sentiment data available</p></div>';
+                return;
+            }
+
+            // Create canvas for Chart.js
+            const canvas = document.createElement("canvas");
+            canvas.id = "sentiment-chart";
+            container.appendChild(canvas);
+
+            const ctx = canvas.getContext("2d");
+
+            // Extract data
+            const sentiments = data.sentiment_distribution;
+
+            // Debug log to verify sentiment data
+            console.log("Sentiment distribution data:", sentiments);
+
+            // Check if we have any data (non-zero values)
+            const hasData = Object.values(sentiments).some(
+                (value) => value > 0
+            );
+
+            if (!hasData) {
+                container.innerHTML =
+                    '<div class="flex items-center justify-center h-full"><p class="text-gray-600 dark:text-gray-400">No sentiment data available</p></div>';
+                return;
+            }
+
+            // Define sentiment display names and colors
+            const sentimentDefinitions = [
+                { key: "Positive", color: "rgba(75, 192, 192, 0.7)" }, // green for positive
+                { key: "Neutral", color: "rgba(255, 205, 86, 0.7)" }, // yellow for neutral
+                { key: "Negative", color: "rgba(255, 99, 132, 0.7)" }, // red for negative
+            ];
+
+            // Extract only sentiments that have values > 0
+            const filteredSentiments = sentimentDefinitions
+                .filter((sentiment) => sentiments[sentiment.key] > 0)
+                .map((sentiment) => ({
+                    key: sentiment.key,
+                    label: sentiment.key,
+                    value: sentiments[sentiment.key],
+                    color: sentiment.color,
+                }));
+
+            const labels = filteredSentiments.map(
+                (sentiment) => sentiment.label
+            );
+            const values = filteredSentiments.map(
+                (sentiment) => sentiment.value
+            );
+            const colors = filteredSentiments.map(
+                (sentiment) => sentiment.color
+            );
+
+            // Debug log to verify filtered sentiments
+            console.log("Filtered sentiments:", filteredSentiments);
+            console.log("Chart labels:", labels);
+
+            // Create chart
+            new Chart(ctx, {
+                type: "doughnut",
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            data: values,
+                            backgroundColor: colors,
+                        },
+                    ],
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: "right",
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: (context) => {
+                                    const total = values.reduce(
+                                        (a, b) => a + b,
+                                        0
+                                    );
+                                    const percentage =
+                                        total > 0
+                                            ? (
+                                                  (context.raw / total) *
+                                                  100
+                                              ).toFixed(1)
+                                            : "0.0";
+                                    return `${context.label}: ${context.raw} (${percentage}%)`;
+                                },
+                            },
+                        },
+                        title: {
+                            display: true,
+                            text: `Customer Sentiment Analysis (Avg Score: ${
+                                data.average_score?.toFixed(1) || "N/A"
+                            })`,
+                        },
+                    },
+                },
+            });
+        }
+
+        function renderCustomerSegmentationChart(data) {
+            const container = document.getElementById(
+                "customer-segmentation-chart"
+            );
+            container.innerHTML = "";
+
+            if (
+                !data ||
+                !data.segment_distribution ||
+                data.segment_distribution.length === 0
+            ) {
+                container.innerHTML =
+                    '<div class="flex items-center justify-center h-full"><p class="text-gray-600 dark:text-gray-400">No segment data available</p></div>';
+                return;
+            }
+
+            // Create canvas for Chart.js
+            const canvas = document.createElement("canvas");
+            canvas.id = "segmentation-chart";
+            container.appendChild(canvas);
+
+            const ctx = canvas.getContext("2d");
+
+            // Extract data
+            const segments = data.segment_distribution;
+            const labels = segments.map((s) => s.segment);
+            const values = segments.map((s) => s.count);
+
+            // Create chart
+            new Chart(ctx, {
+                type: "pie",
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            data: values,
+                            backgroundColor: [
+                                "rgba(75, 192, 192, 0.7)", // green - VIP
+                                "rgba(54, 162, 235, 0.7)", // blue - Regular
+                                "rgba(255, 205, 86, 0.7)", // yellow - Occasional
+                                "rgba(255, 159, 64, 0.7)", // orange - New
+                                "rgba(255, 99, 132, 0.7)", // red - At Risk
+                            ],
+                        },
+                    ],
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: "right",
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: (context) => {
+                                    const total = values.reduce(
+                                        (a, b) => a + b,
+                                        0
+                                    );
+                                    const percentage = (
+                                        (context.raw / total) *
+                                        100
+                                    ).toFixed(1);
+                                    const segment = labels[context.dataIndex];
+                                    const description =
+                                        data.segment_descriptions?.[segment] ||
+                                        "";
+
+                                    return [
+                                        `${segment}: ${context.raw} (${percentage}%)`,
+                                        description ? `${description}` : "",
+                                    ];
+                                },
+                            },
+                        },
+                        title: {
+                            display: true,
+                            text: "Customer Segmentation",
+                        },
+                    },
+                },
+            });
+        }
+
+        function renderPurchaseTimeChart(data) {
+            const container = document.getElementById("purchase-time-chart");
+            container.innerHTML = "";
+
+            if (!data || !data.weekly || data.weekly.length === 0) {
+                container.innerHTML =
+                    '<div class="flex items-center justify-center h-full"><p class="text-gray-600 dark:text-gray-400">No purchase time data available</p></div>';
+                return;
+            }
+
+            // Create canvas for Chart.js
+            const canvas = document.createElement("canvas");
+            canvas.id = "purchase-time-chart-canvas";
+            container.appendChild(canvas);
+
+            const ctx = canvas.getContext("2d");
+
+            // Extract data - default to weekly view
+            const weekly = data.weekly;
+            const labels = weekly.map((item) => item.day);
+            const values = weekly.map((item) => item.purchases);
+
+            // Create chart
+            const timeChart = new Chart(ctx, {
+                type: "bar",
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: "Purchases",
+                            data: values,
+                            backgroundColor: "rgba(153, 102, 255, 0.6)",
+                            borderColor: "rgba(153, 102, 255, 1)",
+                            borderWidth: 1,
+                        },
+                    ],
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: "Number of Purchases",
+                            },
+                        },
+                    },
+                    plugins: {
+                        legend: {
+                            display: false,
+                        },
+                        title: {
+                            display: true,
+                            text: "Purchases by Day of Week",
+                        },
+                    },
+                },
+            });
+
+            // Add time period selector
+            const selector = document.createElement("div");
+            selector.className = "mt-4 flex justify-center space-x-4";
+            selector.innerHTML = `
+                <button class="px-3 py-1 bg-blue-500 text-white rounded active">Weekly</button>
+                <button class="px-3 py-1 bg-gray-300 hover:bg-blue-500 hover:text-white rounded">Hourly</button>
+                <button class="px-3 py-1 bg-gray-300 hover:bg-blue-500 hover:text-white rounded">Monthly</button>
+            `;
+            container.appendChild(selector);
+
+            // Add event listeners to the buttons
+            const buttons = selector.querySelectorAll("button");
+            buttons.forEach((button) => {
+                button.addEventListener("click", function () {
+                    // Update active state
+                    buttons.forEach((btn) => {
+                        btn.classList.remove(
+                            "active",
+                            "bg-blue-500",
+                            "text-white"
+                        );
+                        btn.classList.add(
+                            "bg-gray-300",
+                            "hover:bg-blue-500",
+                            "hover:text-white"
+                        );
+                    });
+                    this.classList.add("active", "bg-blue-500", "text-white");
+                    this.classList.remove(
+                        "bg-gray-300",
+                        "hover:bg-blue-500",
+                        "hover:text-white"
+                    );
+
+                    // Update chart data based on selected time period
+                    let newLabels, newValues, newTitle;
+
+                    if (this.textContent === "Hourly" && data.hourly) {
+                        newLabels = data.hourly.map(
+                            (item) => `${item.hour}:00`
+                        );
+                        newValues = data.hourly.map((item) => item.purchases);
+                        newTitle = "Purchases by Hour of Day";
+                    } else if (this.textContent === "Monthly" && data.monthly) {
+                        newLabels = data.monthly.map((item) => item.month);
+                        newValues = data.monthly.map((item) => item.purchases);
+                        newTitle = "Purchases by Month";
+                    } else {
+                        // Default to weekly
+                        newLabels = data.weekly.map((item) => item.day);
+                        newValues = data.weekly.map((item) => item.purchases);
+                        newTitle = "Purchases by Day of Week";
+                    }
+
+                    // Update chart
+                    timeChart.data.labels = newLabels;
+                    timeChart.data.datasets[0].data = newValues;
+                    timeChart.options.plugins.title.text = newTitle;
+                    timeChart.update();
+                });
+            });
+        }
+
+        function renderCustomerTable(customers) {
+            const tableBody = document.getElementById(
+                "customer-behavior-table"
+            );
+            tableBody.innerHTML = "";
+
+            if (!customers || customers.length === 0) {
+                tableBody.innerHTML = `
+                <tr>
+                    <td colspan="4" class="px-6 py-4 text-center text-sm text-gray-500 dark:text-gray-400">
+                        No customer data available
+                    </td>
+                </tr>`;
+                return;
+            }
+
+            // Format currency
+            const formatCurrency = (value) => {
+                return (
+                    "$" +
+                    parseFloat(value)
+                        .toFixed(2)
+                        .replace(/\d(?=(\d{3})+\.)/g, "$&,")
+                );
+            };
+
+            customers.forEach((customer) => {
+                const row = document.createElement("tr");
+                row.className = "hover:bg-gray-100 dark:hover:bg-gray-700";
+
+                row.innerHTML = `
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200">${
+                    customer.id
+                }</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200">${
+                    customer.purchases
+                }</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200">${formatCurrency(
+                    customer.avg_value
+                )}</td>
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-gray-200">
+                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full 
+                        ${
+                            customer.loyalty === "High"
+                                ? "bg-green-100 text-green-800"
+                                : customer.loyalty === "Medium"
+                                ? "bg-yellow-100 text-yellow-800"
+                                : "bg-red-100 text-red-800"
+                        }">
+                        ${customer.loyalty}
+                    </span>
+                </td>
+                `;
+
+                tableBody.appendChild(row);
+            });
+        }
+
+        // Load data
+        fetchCustomerData();
+    });
+</script>
+{% endblock %} {% endblock %}
